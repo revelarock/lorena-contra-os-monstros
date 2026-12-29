@@ -1,6 +1,6 @@
 // Guarda o jogo no aparelho para funcionar sem internet.
-// Abre sempre a cópia guardada (rápido) e baixa a versão nova por trás, que vale na próxima abertura.
-const CACHE = 'lorena-v1';
+// Com internet, abre sempre a versão mais nova. Sem internet (ou se demorar mais de 4 s), abre a cópia guardada.
+const CACHE = 'lorena-v2';
 const ARQUIVOS = ['./', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png',
   'icones/mascara-192.png', 'icones/mascara-512.png', 'icones/apple-touch-icon.png', 'icones/favicon-48.png'];
 
@@ -25,5 +25,8 @@ self.addEventListener('fetch', e => {
     return resp;
   });
   e.waitUntil(rede.catch(() => {}));
-  e.respondWith(caches.open(CACHE).then(c => c.match(chave)).then(g => g || rede));
+  const guardado = caches.open(CACHE).then(c => c.match(chave));
+  if (chave !== './') { e.respondWith(guardado.then(g => g || rede)); return; }
+  const espera = new Promise(ok => setTimeout(ok, 4000)).then(() => guardado);
+  e.respondWith(Promise.race([rede.catch(() => guardado), espera]).then(r => r || rede));
 });

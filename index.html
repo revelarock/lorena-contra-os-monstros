@@ -36,6 +36,7 @@ p{font-size:max(12px,2.1cqw);line-height:1.35;text-wrap:balance}
 button.b{font:800 max(15px,3cqw)/1 var(--fonte);color:var(--roxo);background:var(--sol);border:.5cqw solid #fff;border-radius:99px;
   padding:.55em 1.5em;cursor:pointer;box-shadow:0 .7cqw 0 #d98a00;transition:transform .1s}
 button.b:hover{transform:translateY(-2px)} button.b:active{transform:translateY(.4cqw);box-shadow:0 .3cqw 0 #d98a00}
+button.b:disabled{opacity:.35;cursor:default;transform:none}
 button.b.leve{background:#fff;box-shadow:0 .7cqw 0 #e6a3c8;font-size:max(12px,2cqw)}
 button:focus-visible{outline:.5cqw solid var(--roxo);outline-offset:.4cqw}
 .linha{display:flex;gap:2cqw;justify-content:center;align-items:center;flex-wrap:wrap}
@@ -222,28 +223,38 @@ const FASES=[
 
 /* ================= FASES 4 A 10 ================= */
 // monta o caminho de uma fase; a mesma semente dá sempre a mesma fase
-function geraFase(o){const h=k=>hash(o.semente*97+k),bur=[],plat=[],ini=[],altos=[],fim=o.len-W-380;let x=520,i=0,n=0;
-  const poe=ex=>{ini.push([o.tipos[n%o.tipos.length],ex]);n++};
-  while(x<fim){const r=h(i*3+1);
-    if(i%3===1){const w=Math.round(105+h(i*3+2)*30);bur.push([x+60,w]);plat.push([x+w+130,330,150]);poe(x+w+330);x+=560}
-    else if(r<.5){plat.push([x+40,330,150],[x+230,240,140]);altos.push([x+300,200]);poe(x+190);if(h(i*3)>.45)poe(x+400);x+=500}
-    else{plat.push([x+80,330,160]);altos.push([x+160,290]);poe(x+150);if(h(i*3)>.6)poe(x+360);x+=480}
+// "base" é o começo desenhado à mão (fases 1 a 3); o resto é montado com trechos variados
+const TRECHOS=['escada','buraco','luta','bonus','plat','ilhas','torre','luta','buraco','bonus'];
+function geraFase(o){const b=o.base,h=k=>hash(o.semente*97+k),bur=b?[...b.bur]:[],plat=b?b.plat.filter(p=>p[0]<b.ate):[],ini=b?[...b.ini]:[],altos=b?[...b.cores]:[],estrelas=[],fim=o.len-W-440;
+  let x=b?b.ate+40:520,i=0,n=0;const poe=ex=>{ini.push([o.tipos[n%o.tipos.length],ex]);n++};
+  while(x<fim){switch(TRECHOS[(i+o.semente*3)%TRECHOS.length]){
+    case'escada':plat.push([x+40,330,150],[x+230,240,140]);altos.push([x+300,200]);poe(x+190);if(h(i)>.4)poe(x+400);x+=500;break;
+    case'plat':plat.push([x+80,330,160]);altos.push([x+160,290]);poe(x+150);if(h(i)>.5)poe(x+360);x+=480;break;
+    case'buraco':{const w=Math.round(105+h(i+40)*30);bur.push([x+60,w]);plat.push([x+w+130,330,150]);poe(x+w+330);x+=560;break}
+    case'ilhas':bur.push([x+60,115],[x+330,115]);plat.push([x+185,325,135]);poe(x+520);x+=600;break;                         // dois buracos com uma ilha no meio
+    case'torre':plat.push([x+30,335,130],[x+190,245,130],[x+350,335,130]);altos.push([x+255,205]);poe(x+255);x+=540;break;   // sobe e desce
+    case'luta':poe(x+140);poe(x+310);if(h(i)>.5)poe(x+450);x+=560;break;
+    case'bonus':for(let k=0;k<12;k++)estrelas.push([x+30+k*36,CH-85-Math.sin(k*Math.PI/5.5)*55]);x+=500;break}               // descanso: onda de estrelas
     i++}
-  let meio=Math.round(o.len*.45);while(bur.some(b=>meio>b[0]-130&&meio<b[0]+b[1]+130))meio+=20;
-  for(const px of [o.len-790,o.len-300])plat.push([px,315,150]);
-  const q=altos.length;return{...o,bur,plat,ini,meio,cor:altos[Math.floor(q*.25)],cores:[altos[Math.floor(q*.55)],altos[q-1]],
-    molas:(o.molas||[]).map(k=>Math.round(k*o.len)).map(m=>{while(bur.some(b=>m>b[0]-60&&m<b[0]+b[1]+60)||ini.some(e=>Math.abs(e[1]-m)<50))m+=20;return m})}}
-Object.assign(FASES[0],{mus:0,meio:2330});Object.assign(FASES[1],{mus:1,meio:2480});
-Object.assign(FASES[2],{mus:2,meio:2850,bur:[[620,120],[1950,130],[2600,135],[3950,130]],cores:[[2695,262],[4425,292]],
+  const longe=m=>{while(bur.some(b=>m>b[0]-130&&m<b[0]+b[1]+130))m+=20;return m};
+  if(!o.semArena)for(const px of [o.len-790,o.len-300])plat.push([px,315,150]);
+  // um coração a cada 1400 passos, sempre em cima de uma plataforma
+  const cores=[];for(let c=1100;c<o.len-W;c+=1400){const a=altos.reduce((m,q)=>Math.abs(q[0]-c)<Math.abs(m[0]-c)?q:m);if(!cores.includes(a))cores.push(a)}
+  return{...o,base:null,bur,plat,ini,estrelas,cor:null,cores,meios:[.26,.5,.75].map(k=>longe(Math.round((o.len-W)*k))),
+    molas:(o.molas||[]).flatMap(k=>[k/2,.5+k/2]).map(k=>Math.round(k*(o.len-W))).map(m=>{while(bur.some(b=>m>b[0]-60&&m<b[0]+b[1]+60)||ini.some(e=>Math.abs(e[1]-m)<50))m+=20;return m})}}
+Object.assign(FASES[0],{mus:0});Object.assign(FASES[1],{mus:1});
+Object.assign(FASES[2],{mus:2,bur:[[620,120],[1950,130],[2600,135],[3950,130]],cores:[[2695,262],[4425,292]],
   ini:[['fantasma',520],['olho',930],['fantasma',1250],['gosma',1600],['fantasma',1830],['peludo',2300],['gosma',2480],['fantasma',3180],['gosma',3480],['olho',3720],['fantasma',4300],['peludo',4500]]});
+[[10000,['gosma','fantasma','gosma','olho'],true],[11000,['gosma','fantasma','olho','gosma','peludo']],[11500,['fantasma','gosma','fantasma','olho','peludo']]].forEach(([len,tipos,semArena],i)=>{const F=FASES[i];
+  FASES[i]=geraFase({...F,semente:i+1,len,tipos,semArena,base:{bur:F.bur,plat:F.plat,ini:F.ini,cores:[F.cor,...(F.cores||[])],ate:F.len-W}})});
 FASES.push(...[
- {semente:4,nome:'Fundo do Mar Cintilante',txt:'O Fantasmagólico fugiu e abriu portais em outros sete mundos! O primeiro fica debaixo d’água, onde a Lorena flutua a cada pulo.',len:4700,grav:.72,tipos:['peixe','gosma','peixe','fantasma'],chefe:'polvo',chNome:'Polvo Bagunceiro',mus:4},
- {semente:5,nome:'Floresta dos Cogumelos',txt:'Os cogumelos vermelhos funcionam como pula-pula. Pise neles para voar bem alto!',len:4800,molas:[.2,.42,.62],tipos:['abelha','gosma','fantasma','abelha','peludo'],chefe:'sapo',chNome:'Sapo Fofoqueiro',mus:5},
- {semente:6,nome:'Montanha de Sorvete',txt:'Que friozinho! O chão de sorvete escorrega, então freie antes dos buracos.',len:4800,gelo:true,tipos:['pinguim','fantasma','pinguim','olho'],chefe:'gelo',chNome:'Geladão Risonho',mus:1},
- {semente:7,nome:'Cidade dos Brinquedos',txt:'Os brinquedos estão em guerra porque ninguém quer esperar a vez. Só a Lorena pode ajudar!',len:4900,molas:[.3,.6],tipos:['robozinho','gosma','robozinho','abelha','peludo'],chefe:'robo',chNome:'Robô Mandão',mus:6},
- {semente:8,nome:'Vulcão de Morango',txt:'O vulcão está fervendo de geleia porque o dono dele vive bravo com tudo.',len:5000,tipos:['foguinho','fantasma','foguinho','olho','peludo'],chefe:'dragao',chNome:'Dragão Esquentado',mus:2},
- {semente:9,nome:'Espaço Estrelado',txt:'No espaço a gravidade é fraquinha. Cada pulo da Lorena vira um voo!',len:5000,grav:.6,tipos:['etzinho','olho','etzinho','fantasma'],chefe:'et',chNome:'ET Trapaceiro',mus:4},
- {semente:10,nome:'Palácio do Arco-Íris',txt:'O último portal! O Fantasmagólico juntou todas as sombras e espera a Lorena no palácio.',len:5300,molas:[.35,.7],tipos:['fantasma','robozinho','abelha','peludo','foguinho','etzinho'],chefe:'super',chNome:'Super Fantasmagólico',mus:6}].map(geraFase));
+ {semente:4,nome:'Fundo do Mar Cintilante',txt:'O Fantasmagólico fugiu e abriu portais em outros sete mundos! O primeiro fica debaixo d’água, onde a Lorena flutua a cada pulo.',len:11500,grav:.72,tipos:['peixe','gosma','peixe','fantasma'],chefe:'polvo',chNome:'Polvo Bagunceiro',mus:4},
+ {semente:5,nome:'Floresta dos Cogumelos',txt:'Os cogumelos vermelhos funcionam como pula-pula. Pise neles para voar bem alto!',len:12000,molas:[.2,.42,.62],tipos:['abelha','gosma','fantasma','abelha','peludo'],chefe:'sapo',chNome:'Sapo Fofoqueiro',mus:5},
+ {semente:6,nome:'Montanha de Sorvete',txt:'Que friozinho! O chão de sorvete escorrega, então freie antes dos buracos.',len:12000,gelo:true,tipos:['pinguim','fantasma','pinguim','olho'],chefe:'gelo',chNome:'Geladão Risonho',mus:1},
+ {semente:7,nome:'Cidade dos Brinquedos',txt:'Os brinquedos estão em guerra porque ninguém quer esperar a vez. Só a Lorena pode ajudar!',len:12300,molas:[.3,.6],tipos:['robozinho','gosma','robozinho','abelha','peludo'],chefe:'robo',chNome:'Robô Mandão',mus:6},
+ {semente:8,nome:'Vulcão de Morango',txt:'O vulcão está fervendo de geleia porque o dono dele vive bravo com tudo.',len:12500,tipos:['foguinho','fantasma','foguinho','olho','peludo'],chefe:'dragao',chNome:'Dragão Esquentado',mus:2},
+ {semente:9,nome:'Espaço Estrelado',txt:'No espaço a gravidade é fraquinha. Cada pulo da Lorena vira um voo!',len:12500,grav:.6,tipos:['etzinho','olho','etzinho','fantasma'],chefe:'et',chNome:'ET Trapaceiro',mus:4},
+ {semente:10,nome:'Palácio do Arco-Íris',txt:'O último portal! O Fantasmagólico juntou todas as sombras e espera a Lorena no palácio.',len:13500,molas:[.35,.7],tipos:['fantasma','robozinho','abelha','peludo','foguinho','etzinho'],chefe:'super',chNome:'Super Fantasmagólico',mus:6}].map(geraFase));
 // uma lição de moral no fim de cada fase: título, texto e o que o chefão aprendeu
 const LICOES=[
  ['Cuide da natureza','Flores, bichos e árvores também são seres vivos. Quem cuida do jardim hoje tem sombra, frutas e beleza amanhã.','Desculpa por pisar nas flores. Posso ajudar a regar?'],
@@ -296,7 +307,7 @@ function chefaoNovo(e,dt,dx,s){const p=G.p,C=CHEFOES[e.tipo],L=G.F.len-W,R=G.F.l
   case'cansa':if(e.et<=0)irPara(e,'idle',.7)}}
 
 const G={estado:'titulo',fase:0,t:0,cam:0,p:null,ini:[],tiros:[],nuvens:[],itens:[],part:[],pop:[],ondas:[],pontos:0,pontosFase:0,
-  chefe:null,arena:false,treme:0,para:0,flash:0,noChefe:false,F:FASES[0],mortoT:0,fimT:0,baile:0,quedas:0,tent:0,meio:false,licao:0,molaT:0};
+  chefe:null,arena:false,treme:0,para:0,flash:0,noChefe:false,F:FASES[0],mortoT:0,fimT:0,baile:0,quedas:0,tent:0,meio:0,licao:0,molaT:0};
 const chao=x=>x>=0&&x<=G.F.len&&!G.F.bur.some(b=>x>b[0]&&x<b[0]+b[1]);
 function novoIni(tipo,x,y){const T=TIPOS[tipo];
   const e={tipo,x,y:y??(tipo==='olho'?CH-150:T.modo==='voa'?CH-62:tipo==='fantasma'?CH-22:CH),x0:x,w:T.w,h:T.h,v:T.v,vm:T.v,vx:0,vy:0,kx:0,dir:-1,t:rnd(0,6),cd:rnd(1,2.4),
@@ -304,7 +315,7 @@ function novoIni(tipo,x,y){const T=TIPOS[tipo];
   e.y0=e.y;e.modo=T.modo;e.solo=T.solo;G.ini.push(e);return e}
 function carrega(i,doChefe,doMeio){
   const F=G.F=FASES[i];Object.assign(G,{fase:i,cam:0,ini:[],tiros:[],nuvens:[],itens:[],part:[],pop:[],ondas:[],chefe:null,arena:false,treme:0,para:0,flash:0,mortoT:0,fimT:0,baile:0,noChefe:!!doChefe});
-  const x=doChefe?F.len-W-120:doMeio?F.meio:110;
+  const x=doChefe?F.len-W-120:doMeio?G.meio:110;
   G.p={x,y:CH,vx:0,vy:0,dir:1,chao:true,pulos:0,vida:5,inv:0,ato:null,combo:0,comboT:0,chule:0,ritmo:doChefe?100:0,parado:0,cara:null,caraT:0,susto:0,seguro:x,t:0,buf:0,coy:0,anda:0,festa:false,quer:null,querT:0};
   G.cam=lim(x-W*.4,0,F.len-W);
   if(!doChefe){const passa=G.tent>1?2:3; // quem perde a fase encontra menos monstros na volta
@@ -313,6 +324,7 @@ function carrega(i,doChefe,doMeio){
     for(const [px,py,pw] of F.plat)if(px<F.len-W)for(let k=0;k<3;k++)estrela(px+pw/2+(k-1)*42,py-32);
     for(const [bx,bw] of F.bur)for(let k=0;k<3;k++)estrela(bx+bw*(k+.5)/3,CH-120-(k===1?28:0));
     for(let q=300;q<F.len-W;q+=430)if(chao(q)&&chao(q+80))for(let k=0;k<3;k++)estrela(q+k*36,CH-34);
+    for(const [ex,ey] of F.estrelas||[])estrela(ex,ey);
     for(const c of [F.cor,...(F.cores||[])])if(c)G.itens.push({tipo:'vida',x:c[0],y:c[1]});
     if(doMeio)G.itens=G.itens.filter(i=>i.x>x)}
   G.itens.push({tipo:'vida',x:F.len-W-40,y:CH-50});
@@ -324,7 +336,9 @@ const T={e:false,d:false,pulo:false};
 const MAPA={ArrowLeft:'e',KeyA:'e',ArrowRight:'d',KeyD:'d',ArrowUp:'pulo',KeyW:'pulo',Space:'pulo',KeyZ:'tapa',KeyJ:'tapa',KeyX:'pe',KeyK:'pe',KeyC:'danca',KeyL:'danca',KeyV:'careta',KeyI:'careta'};
 function aperta(a){if(G.estado!=='jogo')return;const p=G.p;if(a==='e'||a==='d')T[a]=true;else if(a==='pulo'){T.pulo=true;p.buf=.13}else{p.quer=a;p.querT=.18}}
 function solta(a){if(a in T)T[a]=false}
-addEventListener('keydown',e=>{Som.liga();const a=MAPA[e.code];
+addEventListener('keydown',e=>{Som.liga();
+  if((G.estado==='licao'||G.estado==='final')&&e.code==='Enter'&&!e.repeat){const b=$(G.estado==='licao'?'lB':'fB');if(document.activeElement!==b&&!b.disabled){e.preventDefault();b.click();return}}
+  const a=MAPA[e.code];
   if(a&&G.estado==='jogo'){e.preventDefault();if(!e.repeat)aperta(a)}
   if(e.repeat)return;
   if(e.code==='KeyP'||e.code==='Escape'){if(G.estado==='jogo')pausa();else if(G.estado==='pausa')continua()}
@@ -503,7 +517,7 @@ function passo(dt){G.t+=dt;
   for(const q of G.part){q.t+=dt;q.vy+=q.g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}G.part=G.part.filter(q=>q.t<q.d);
   for(const q of G.pop)q.t+=dt;G.pop=G.pop.filter(q=>q.t<.95);
   for(const o of G.ondas)o.t+=dt;G.ondas=G.ondas.filter(o=>o.t<.8);
-  if(!G.meio&&F.meio&&!G.arena&&p.x>F.meio&&!G.mortoT){G.meio=true;p.vida=Math.min(5,p.vida+1);Som.fx('vida');fala(p.x,p.y-120,'METADE DA FASE!','#ffd84d',36);solta_part(F.meio,CH-110,20)}
+  if(!G.arena&&!G.mortoT)for(const m of F.meios||[])if(m>G.meio&&p.x>m){G.meio=m;p.vida=Math.min(5,p.vida+1);Som.fx('vida');fala(p.x,p.y-120,'BANDEIRA!','#ffd84d',40);solta_part(m,CH-110,20)}
   // chefe
   if(!G.arena&&p.x>F.len-W+150&&p.y>=0){G.arena=true;G.noChefe=true;G.tiros=[];G.ini=[];G.chefe=novoIni(F.chefe,F.len-150,CH);G.chefe.v=G.chefe.vm=Math.round(G.chefe.vm*(1-.15*Math.min(3,G.quedas)));G.chefe.est='idle';G.chefe.et=2;if(F.chefe==='olhuda'||F.chefe==='et')G.chefe.y=CH-200;Som.fx('chefe');treme(10);G.avisoChefe=2.4}
   if(G.avisoChefe>0)G.avisoChefe-=dt;
@@ -820,7 +834,7 @@ const ENFEITE=[
 function fundo(f){if(f<3)fundoA(f);else CENAS[f-3]()}
 function desExtras(){const F=G.F;
   for(const m of F.molas||[]){const k=Math.max(0,(G.molaT||0)-G.t)*1.500;caixa(m-9,CH-16+k*8,18,18,5,'#fff2e0');g.fillStyle='#ff3355';g.beginPath();g.ellipse(m,CH-14+k*8,30,20-k*10,0,Math.PI,TAU);g.fill();bola(m-12,CH-23+k*10,4.500,'#fff');bola(m+8,CH-25+k*10,5,'#fff')}
-  if(F.meio){const m=F.meio,v=Math.sin(G.t*5)*4;membro(m,CH,m,CH-120,6,'#fff');bola(m,CH-122,7,'#ffd84d');const cs=G.meio?['#ff4fa3','#ffd84d','#7fe8c3']:['#d8cbe0','#efe6f4','#d8cbe0'];cs.forEach((c,i)=>{g.fillStyle=c;g.beginPath();g.moveTo(m+3,CH-116+i*15);g.quadraticCurveTo(m+30,CH-122+i*15+v,m+62,CH-114+i*15);g.lineTo(m+62,CH-99+i*15);g.quadraticCurveTo(m+30,CH-107+i*15+v,m+3,CH-101+i*15);g.fill()})}}
+  for(const m of F.meios||[]){const v=Math.sin(G.t*5)*4;membro(m,CH,m,CH-120,6,'#fff');bola(m,CH-122,7,'#ffd84d');const cs=G.meio>=m?['#ff4fa3','#ffd84d','#7fe8c3']:['#d8cbe0','#efe6f4','#d8cbe0'];cs.forEach((c,i)=>{g.fillStyle=c;g.beginPath();g.moveTo(m+3,CH-116+i*15);g.quadraticCurveTo(m+30,CH-122+i*15+v,m+62,CH-114+i*15);g.lineTo(m+62,CH-99+i*15);g.quadraticCurveTo(m+30,CH-107+i*15+v,m+3,CH-101+i*15);g.fill()})}}
 
 /* ================= CENA DA LIÇÃO E DO FINAL ================= */
 const PALCO={len:4000,bur:[],plat:[]};
@@ -879,7 +893,7 @@ function desenha(){const esc=cv.width/W;g.setTransform(esc,0,0,esc,0,0);g.global
 function painel(){const p=G.p;
   for(let i=0;i<5;i++){g.lineWidth=5;g.strokeStyle='#fff';g.fillStyle=i<p.vida?'#ff2f6e':'#4a125960';tracCoracao(34+i*36,34,13);g.stroke();g.fill()}
   texto(G.pontos.toLocaleString('pt-BR'),W-150,31,27,'#ffd84d','#4a1259','right');
-  if(!G.arena){const x=W/2-130,k=lim(p.x/(G.F.len-W+150),0,1);caixa(x-4,24,268,16,8,'#4a1259');caixa(x,28,Math.max(8,260*k),8,4,'#ff7ab8');bola(x+260*k,32,10,'#fff');g.fillStyle='#ff4fa3';tracEstrela(x+260*k,32,7);g.fill()}
+  if(!G.arena){const x=W/2-130,k=lim(p.x/(G.F.len-W+150),0,1);caixa(x-4,24,268,16,8,'#4a1259');caixa(x,28,Math.max(8,260*k),8,4,'#ff7ab8');for(const m of G.F.meios||[]){const q=x+260*m/(G.F.len-W+150);membro(q,26,q,38,3,G.meio>=m?'#ffd84d':'#ffffffa0')}bola(x+260*k,32,10,'#fff');g.fillStyle='#ff4fa3';tracEstrela(x+260*k,32,7);g.fill()}
   const c=G.chefe;if(c){texto(G.F.chNome,W/2,64,22,'#fff');caixa(W/2-184,80,368,20,10,'#4a1259');if(c.v>0)caixa(W/2-180,84,Math.max(12,360*c.v/c.vm),12,6,c.v<c.vm*.5?'#ff3355':'#ff7ab8')}
   if(G.avisoChefe>0&&G.arena){const k=Math.min(1,(2.4-G.avisoChefe)*4,G.avisoChefe*4);g.globalAlpha=lim(k,0,1);g.fillStyle='#4a1259c0';g.fillRect(0,195,W,100);texto(G.F.chNome+' chegou!',W/2,245,46,'#ffd84d');g.globalAlpha=1}
   if(ehToque){const b=$('tB');b.style.setProperty('--e',p.ritmo+'%');b.classList.toggle('cheio',p.ritmo>=100);$('tC').style.opacity=p.chule>0?.45:1;return}
@@ -897,20 +911,22 @@ function cartao(t,x,b,fn,b2,fn2){$('pT').textContent=t;$('pX').textContent=x;$('
 function joga(){T.e=T.d=T.pulo=false;G.estado='jogo';mostra();document.activeElement&&document.activeElement.blur()}
 function titulo(){G.estado='titulo';G.chefe=null;const r=guarda.ler(),f=guarda.fase();$('recorde').textContent=r?'Recorde: '+r.toLocaleString('pt-BR'):'';
   $('bJogar').textContent=f?'Jogar fase '+(f+1):'Jogar';$('bFases').hidden=!f;mostra('titulo')}
-function abreFase(i,doChefe){if(!doChefe){G.pontosFase=G.pontos;G.quedas=0;if(G.fase!==i)G.tent=0;G.meio=false}carrega(i,doChefe);G.estado='cartao';if(doChefe)joga();else cartao(`Fase ${i+1}: ${FASES[i].nome}`,FASES[i].txt,'Vamos lá!',joga)}
+function abreFase(i,doChefe){if(!doChefe){G.pontosFase=G.pontos;G.quedas=0;if(G.fase!==i)G.tent=0;G.meio=0}carrega(i,doChefe);G.estado='cartao';if(doChefe)joga();else cartao(`Fase ${i+1}: ${FASES[i].nome}`,FASES[i].txt,'Vamos lá!',joga)}
 function pausa(){G.estado='pausa';cartao('Pausa','Os monstros prometeram esperar.','Continuar',continua,'Sair',titulo)}
 function continua(){joga()}
 function recorde(){const r=guarda.ler();if(G.pontos>r){guarda.gravar(G.pontos);return true}return false}
 function perdeu(){G.estado='fim';recorde();const c=G.noChefe,b=G.fase,m=G.meio;if(c)G.quedas++;else G.tent++;
-  cartao('Ih, os monstros riram!',`Lorena fez ${G.pontos.toLocaleString('pt-BR')} pontos. ${c?'Você volta na frente do chefão com a dancinha pronta, e ele volta mais cansado.':m?'Você volta da bandeira no meio da fase, com menos monstros no caminho.':'Tente de novo: desta vez há menos monstros no caminho.'}`,'Tentar de novo',
+  cartao('Ih, os monstros riram!',`Lorena fez ${G.pontos.toLocaleString('pt-BR')} pontos. ${c?'Você volta na frente do chefão com a dancinha pronta, e ele volta mais cansado.':m?'Você volta da última bandeira, com menos monstros no caminho.':'Tente de novo: desta vez há menos monstros no caminho.'}`,'Tentar de novo',
     ()=>{if(c)abreFase(b,true);else if(m){carrega(b,false,true);joga()}else{G.pontos=G.pontosFase;abreFase(b)}},'Sair',titulo)}
 // fim de fase: a Lorena dança, o chefão pede desculpas e vem a lição de moral
 function venceu(){recorde();guarda.abre(Math.min(9,G.fase+1));G.tent=0;licao(G.fase)}
 function licao(n){G.licao=n;G.estado='licao';const [a,b,c]=LICOES[n],fim=n>=10;$('lF').textContent=fim?'A última lição da Lorena':`Fase ${n+1} vencida! Lição da Lorena`;$('lT').textContent=a;$('lX').textContent=b;
   $('lC').textContent=c;$('lQ').textContent=fim?'Todos os monstros':FASES[n].chNome;
-  $('lB').textContent=fim?'Tela inicial':n===9?'Ver a dança da vitória':'Próxima fase';acaoL=fim?titulo:n===9?final:()=>abreFase(n+1);mostra('licao');$('lB').focus({preventScroll:true})}
+  $('lB').textContent=fim?'Tela inicial':n===9?'Ver a dança da vitória':'Próxima fase';acaoL=fim?titulo:n===9?final:()=>abreFase(n+1);mostra('licao');segura('lB')}
 let acaoL=()=>{};
-function final(){G.licao=10;G.estado='final';$('fP').textContent=G.pontos.toLocaleString('pt-BR')+' pontos';Som.fx('fase');mostra('final')}
+// o botão só acende depois de um tempinho, para ninguém pular a lição sem querer
+let tSeg=0;function segura(id){const b=$(id);clearTimeout(tSeg);b.disabled=true;document.activeElement&&document.activeElement.blur();tSeg=setTimeout(()=>{b.disabled=false},2500)}
+function final(){G.licao=10;G.estado='final';$('fP').textContent=G.pontos.toLocaleString('pt-BR')+' pontos';Som.fx('fase');mostra('final');segura('fB')}
 function telaFases(){const f=guarda.fase(),q=$('grade');q.replaceChildren(...FASES.map((F,i)=>{const b=document.createElement('button');b.className='fz';b.disabled=i>f;const n=document.createElement('b');n.textContent=i>f?'🔒':i+1;const s=document.createElement('span');s.textContent=i>f?'Fechada':F.nome;b.append(n,s);b.addEventListener('click',()=>{Som.liga();G.pontos=0;abreFase(i)});return b}));mostra('fases')}
 function novo(){G.pontos=0;abreFase(0)}
 const clica=(id,fn)=>$(id).addEventListener('click',()=>{Som.liga();fn()});
