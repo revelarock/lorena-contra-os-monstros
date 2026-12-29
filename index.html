@@ -198,11 +198,11 @@ const FASES=[
   cor:[1820,195],chefe:'rey',chNome:'Fantasmagólico, o Terrível'}];
 
 const G={estado:'titulo',fase:0,t:0,cam:0,p:null,ini:[],tiros:[],nuvens:[],itens:[],part:[],pop:[],ondas:[],pontos:0,pontosFase:0,
-  chefe:null,arena:false,treme:0,para:0,flash:0,noChefe:false,F:FASES[0],mortoT:0,fimT:0,baile:0};
+  chefe:null,arena:false,treme:0,para:0,flash:0,noChefe:false,F:FASES[0],mortoT:0,fimT:0,baile:0,quedas:0};
 const chao=x=>x>=0&&x<=G.F.len&&!G.F.bur.some(b=>x>b[0]&&x<b[0]+b[1]);
 
 const TIPOS={fantasma:{v:3,w:48,h:54,pts:100},gosma:{v:3,w:54,h:42,pts:100},olho:{v:4,w:50,h:48,pts:150},peludo:{v:8,w:72,h:88,pts:300},
-  rei:{v:64,w:150,h:125,pts:2000,chefe:1},olhuda:{v:70,w:120,h:120,pts:3000,chefe:1},rey:{v:135,w:140,h:170,pts:5000,chefe:1}};
+  rei:{v:38,w:150,h:125,pts:2000,chefe:1},olhuda:{v:54,w:120,h:120,pts:3000,chefe:1},rey:{v:105,w:140,h:170,pts:5000,chefe:1}};
 function novoIni(tipo,x,y){const T=TIPOS[tipo];
   const e={tipo,x,y:y??(tipo==='olho'?CH-150:tipo==='fantasma'?CH-22:CH),x0:x,w:T.w,h:T.h,v:T.v,vm:T.v,vx:0,vy:0,kx:0,dir:-1,t:rnd(0,6),cd:rnd(1,2.4),
     tonto:0,imTonto:0,orelha:0,bate:0,chefe:!!T.chefe,est:'idle',et:1.4,n:0,alfa:1,cor:Math.floor(rnd(0,3)),chao:true};
@@ -210,7 +210,7 @@ function novoIni(tipo,x,y){const T=TIPOS[tipo];
 function carrega(i,doChefe){
   const F=G.F=FASES[i];Object.assign(G,{fase:i,cam:0,ini:[],tiros:[],nuvens:[],itens:[],part:[],pop:[],ondas:[],chefe:null,arena:false,treme:0,para:0,flash:0,mortoT:0,fimT:0,baile:0,noChefe:!!doChefe});
   const x=doChefe?F.len-W-120:110;
-  G.p={x,y:CH,vx:0,vy:0,dir:1,chao:true,pulos:0,vida:5,inv:0,ato:null,combo:0,comboT:0,chule:0,ritmo:doChefe?60:0,parado:0,cara:null,caraT:0,susto:0,seguro:x,t:0,buf:0,coy:0,anda:0,festa:false,quer:null,querT:0};
+  G.p={x,y:CH,vx:0,vy:0,dir:1,chao:true,pulos:0,vida:5,inv:0,ato:null,combo:0,comboT:0,chule:0,ritmo:doChefe?100:0,parado:0,cara:null,caraT:0,susto:0,seguro:x,t:0,buf:0,coy:0,anda:0,festa:false,quer:null,querT:0};
   G.cam=lim(x-W*.4,0,F.len-W);
   if(!doChefe){for(const [t,ex] of F.ini)novoIni(t,ex);
     for(const [px,py,pw] of F.plat)if(px<F.len-W)for(let k=0;k<3;k++)estrela(px+pw/2+(k-1)*42,py-32);
@@ -255,6 +255,8 @@ function pontua(n){G.pontos+=n}
 /* ================= DANOS ================= */
 function fere(e,d,dir,como){if(e.v<=0||e.alfa<.5)return false;
   if(e.tonto>0&&como==='tapa')d*=2;
+  if(e.chefe)for(const q of [2/3,1/3])if(e.v>e.vm*q&&e.v-d<=e.vm*q&&e.v-d>0)
+    G.itens.push({tipo:'vida',x:lim(G.p.x+(G.p.x>G.F.len-W/2?-170:170),G.F.len-W+50,G.F.len-50),y:60,vy:0,solto:true,t:0});
   e.v-=d;e.bate=.14;
   if(!e.chefe){e.kx=dir*(como==='tapao'?560:como==='danca'?620:260);if(e.tipo==='peludo')e.kx*=.5}
   if(e.v<=0)derrota(e,dir);return true}
@@ -265,7 +267,7 @@ function derrota(e){pontua(TIPOS[e.tipo].pts);
   const s=Math.random();G.itens.push({tipo:s<.13&&G.p.vida<5?'vida':'estrela',x:e.x,y:e.y-30,vy:-260,solto:true,t:0});
 }
 function machuca(dir){const p=G.p;if(p.inv>0||G.fimT||p.festa||G.mortoT||(p.ato&&p.ato.pow))return;
-  p.vida--;p.parado=0;if(p.ato&&p.ato.k!=='tapa')p.ato=null;p.inv=1.6;p.vx=dir*320;p.vy=-300;p.chao=false;Som.fx('ai');treme(8);fala(p.x,p.y-100,um(['Ai!','Ui!','Eita!']),'#fff',28);
+  p.vida--;p.parado=0;if(p.ato&&p.ato.k!=='tapa')p.ato=null;p.inv=G.arena?1.9:1.6;p.vx=dir*320;p.vy=-300;p.chao=false;Som.fx('ai');treme(8);fala(p.x,p.y-100,um(['Ai!','Ui!','Eita!']),'#fff',28);
   if(p.vida<=0){G.mortoT=.01;Som.fx('fim')}}
 const toca=(ax,ay,aw,ah,b,f=0)=>ax<b.x+b.w/2-f&&ax+aw>b.x-b.w/2+f&&ay<b.y-f&&ay+ah>b.y-b.h+f;
 
@@ -276,7 +278,7 @@ function moveLorena(dt){const p=G.p;p.t+=dt;p.inv=Math.max(0,p.inv-dt);p.chule=M
   if(p.ato&&!bum&&(p.ato.k==='danca'||p.ato.k==='careta')&&(T.e||T.d||p.buf>0||(p.querT>0&&p.quer&&p.quer!==p.ato.k)))p.ato=null; // dança de brincadeira não prende ninguém
   p.parado=p.chao&&!p.ato&&!T.e&&!T.d&&p.inv<=0&&!p.festa?p.parado+dt:0;
   let q=(T.d?1:0)-(T.e?1:0);if(p.festa)q=0;
-  if(!bum){const alvo=q*285,ac=p.inv>1.25?700:p.chao?2600:1900;p.vx+=lim(alvo-p.vx,-ac*dt,ac*dt);if(q&&!(p.ato&&p.ato.k==='tapa'))p.dir=q}else p.vx*=.85;
+  if(!bum){const alvo=q*285,ac=p.inv>(G.arena?1.55:1.25)?700:p.chao?2600:1900;p.vx+=lim(alvo-p.vx,-ac*dt,ac*dt);if(q&&!(p.ato&&p.ato.k==='tapa'))p.dir=q}else p.vx*=.85;
   if(!bum&&p.buf>0&&!p.festa){
     if(p.coy>0||p.chao){p.vy=-790;p.chao=false;p.coy=0;p.pulos=1;p.buf=0;Som.fx('pulo');solta_part(p.x,p.y,4,{cor:'#ffffffcc',tipo:'bola',v:90,sobe:0,g:0})}
     else if(p.pulos<2){p.vy=-690;p.pulos=2;p.buf=0;Som.fx('pulo2');solta_part(p.x,p.y,7,{cor:'#ffd84d',tipo:'estrela',v:130})}}
@@ -347,35 +349,35 @@ function movem(dt){const p=G.p;const baile=G.baile>0;if(baile)G.baile-=dt;
     // contato
     if(e.v>0&&e.alfa>.6&&!(e.tonto>0)&&!G.mortoT){
       if(p.vy>120&&!p.chao&&toca(p.x-16,p.y-14,32,16,e)&&p.y<e.y-e.h*.45){p.vy=-640;p.pulos=1;if(fere(e,e.chefe?1:2,0,'pisa')){fala(e.x,e.y-e.h-14,'SENTADA!','#8fd3ff',30);Som.fx('baque');ganhaRitmo(5);solta_part(p.x,p.y,6)}}
-      else{const f=e.chefe?18:8;if(toca(p.x-14,p.y-70,28,66,e,f))machuca(-s*-1)}}
+      else{const f=e.chefe?26:8,folga=e.chefe&&(e.est==='cansa'||(e.est==='idle'&&e.tipo!=='olhuda'));if(!folga&&toca(p.x-14,p.y-70,28,66,e,f))machuca(-s*-1)}}
   }
   G.ini=G.ini.filter(e=>e.v>0||e.chefe);
 }
 const irPara=(e,est,t)=>{e.est=est;e.et=t};
 function chefao(e,dt,dx,s){const p=G.p,L=G.F.len-W,R=G.F.len,bravo=e.v<e.vm*.5;e.et-=dt;
   if(e.tipo==='rei'){e.dir=s;
-    if(e.est==='idle'&&e.et<=0){e.est='pula';e.vy=-840;e.vx=lim(dx/.95,-420,420);Som.fx('pulo')}
+    if(e.est==='idle'&&e.et<=0){e.est='pula';e.vy=-840;e.vx=lim(dx/.95,-300,300);Som.fx('pulo')}
     else if(e.est==='pula'){e.vy+=1780*dt;e.x=lim(e.x+e.vx*dt,L+80,R-80);e.y+=e.vy*dt;
-      if(e.y>=CH){e.y=CH;irPara(e,'idle',bravo?.75:1.25);treme(12);Som.fx('baque');solta_part(e.x,CH,14,{cor:'#9be15d',tipo:'bola'});
-        for(const d of [-1,1])G.tiros.push({x:e.x+d*70,y:CH-16,vx:d*(bravo?330:260),vy:0,r:18,t:0,tipo:'onda'});
-        if(bravo&&++e.n%3===0&&G.ini.length<4)novoIni('gosma',lim(e.x+s*-150,L+60,R-60))}}
+      if(e.y>=CH){e.y=CH;irPara(e,'idle',bravo?1.5:2);fala(e.x,e.y-e.h-20,'CANSOU!','#7fe8c3',30);treme(12);Som.fx('baque');solta_part(e.x,CH,14,{cor:'#9be15d',tipo:'bola'});
+        for(const d of [-1,1])G.tiros.push({x:e.x+d*70,y:CH-16,vx:d*(bravo?240:200),vy:0,r:18,t:0,tipo:'onda'});
+        if(bravo&&++e.n%4===0&&G.ini.length<2)novoIni('gosma',lim(e.x+s*-150,L+60,R-60))}}
   }else if(e.tipo==='olhuda'){e.dir=s;
     if(e.est==='idle'){const ax=(L+R)/2+Math.sin(e.t*.9)*330;e.x+=lim(ax-e.x,-260,260)*dt*1.6;e.y+=(CH-175+Math.sin(e.t*2)*18-e.y)*4*dt;e.cd-=dt;
-      if(e.cd<=0&&e.et<0){e.cd=bravo?.95:1.25;e.n++;const a=Math.atan2(p.y-45-(e.y-60),dx),k=bravo?2:1;
-        for(let i=-k;i<=k;i++)G.tiros.push({x:e.x,y:e.y-50,vx:Math.cos(a+i*.3)*230,vy:Math.sin(a+i*.3)*230,r:13,t:0,tipo:'orbe'});Som.fx('tiro');if(e.n%3===0)irPara(e,'mira',.75)}}
+      if(e.cd<=0&&e.et<0){e.cd=bravo?1.3:1.6;e.n++;const a=Math.atan2(p.y-45-(e.y-60),dx),k=1;
+        for(let i=-k;i<=k;i++)G.tiros.push({x:e.x,y:e.y-50,vx:Math.cos(a+i*.42)*185,vy:Math.sin(a+i*.42)*185,r:13,t:0,tipo:'orbe'});Som.fx('tiro');if(e.n%3===0)irPara(e,'mira',1.1)}}
     else if(e.est==='mira'){e.x+=lim(dx,-300,300)*dt*2.2;if(e.et<=0){e.est='mergulha';e.vy=300}}
-    else if(e.est==='mergulha'){e.vy+=2200*dt;e.y+=e.vy*dt;if(e.y>=CH){e.y=CH;irPara(e,'cansa',1.9);treme(12);Som.fx('baque');solta_part(e.x,CH,14)}}
+    else if(e.est==='mergulha'){e.vy+=2200*dt;e.y+=e.vy*dt;if(e.y>=CH){e.y=CH;irPara(e,'cansa',3.2);fala(e.x,e.y-e.h-20,'CANSOU!','#7fe8c3',34);treme(12);Som.fx('baque');solta_part(e.x,CH,14)}}
     else if(e.est==='cansa'&&e.et<=0)irPara(e,'idle',.8)
   }else{
     if(e.est!=='corre')e.dir=s;
     if(e.est!=='corre')e.y+=(CH-14+Math.sin(e.t*2)*10-e.y)*4*dt;
     if(e.est==='idle'&&e.et<=0){e.n++;irPara(e,['some','chuva','chama'][(e.n-1)%3],e.n%3===2?2.4:.6);if(e.est==='chuva')Som.fx('chefe')}
     else if(e.est==='some'){e.alfa=Math.max(.05,e.alfa-dt*2.5);if(e.et<=0){e.x=p.x>(L+R)/2?L+90:R-90;irPara(e,'volta',.55)}}
-    else if(e.est==='volta'){e.alfa=Math.min(1,e.alfa+dt*2.4);if(e.et<=0){e.alfa=1;irPara(e,'avisa',.65);Som.fx('chefe')}}
-    else if(e.est==='avisa'){if(e.et<=0){e.est='corre';e.vx=e.dir*(bravo?620:520)}}
-    else if(e.est==='corre'){e.h=112;e.y+=(CH-e.y)*8*dt;e.x+=e.vx*dt;if(e.x<L+80||e.x>R-80){e.x=lim(e.x,L+80,R-80);e.h=170;irPara(e,'idle',bravo?1.2:1.7);treme(8);Som.fx('baque')}}
-    else if(e.est==='chuva'){e.cd-=dt;if(e.cd<=0){e.cd=bravo?.2:.3;G.tiros.push({x:rnd(L+40,R-40),y:-20,vx:0,vy:rnd(210,290),r:14,t:0,tipo:'caveira'})}if(e.et<=0)irPara(e,'idle',1.5)}
-    else if(e.est==='chama'){if(e.et<=0){if(G.ini.length<4)for(const d of [-1,1]){const n=novoIni('fantasma',lim(e.x+d*130,L+50,R-50));solta_part(n.x,n.y-30,10,{cor:'#c79bff'})}irPara(e,'idle',1.6)}}
+    else if(e.est==='volta'){e.alfa=Math.min(1,e.alfa+dt*2.4);if(e.et<=0){e.alfa=1;irPara(e,'avisa',1.1);Som.fx('chefe')}}
+    else if(e.est==='avisa'){if(e.et<=0){e.est='corre';e.vx=e.dir*(bravo?500:430)}}
+    else if(e.est==='corre'){e.h=112;e.y+=(CH-e.y)*8*dt;e.x+=e.vx*dt;if(e.x<L+80||e.x>R-80){e.x=lim(e.x,L+80,R-80);e.h=170;irPara(e,'idle',bravo?1.9:2.3);fala(e.x,e.y-190,'CANSOU!','#7fe8c3',34);treme(8);Som.fx('baque')}}
+    else if(e.est==='chuva'){e.cd-=dt;if(e.cd<=0){e.cd=bravo?.32:.42;G.tiros.push({x:rnd(L+40,R-40),y:-20,vx:0,vy:rnd(150,210),r:14,t:0,tipo:'caveira'})}if(e.et<=0)irPara(e,'idle',1.5)}
+    else if(e.est==='chama'){if(e.et<=0){if(G.ini.length<2)for(const d of [-s]){const n=novoIni('fantasma',lim(e.x+d*130,L+50,R-50));solta_part(n.x,n.y-30,10,{cor:'#c79bff'})}irPara(e,'idle',1.6)}}
   }}
 
 /* ================= PASSO DO JOGO ================= */
@@ -401,7 +403,7 @@ function passo(dt){G.t+=dt;
   for(const q of G.pop)q.t+=dt;G.pop=G.pop.filter(q=>q.t<.95);
   for(const o of G.ondas)o.t+=dt;G.ondas=G.ondas.filter(o=>o.t<.8);
   // chefe
-  if(!G.arena&&p.x>F.len-W+150&&p.y>=0){G.arena=true;G.noChefe=true;G.tiros=[];G.ini=[];G.chefe=novoIni(F.chefe,F.len-150,CH);G.chefe.est='idle';G.chefe.et=2;if(F.chefe==='olhuda')G.chefe.y=CH-200;Som.fx('chefe');treme(10);G.avisoChefe=2.4}
+  if(!G.arena&&p.x>F.len-W+150&&p.y>=0){G.arena=true;G.noChefe=true;G.tiros=[];G.ini=[];G.chefe=novoIni(F.chefe,F.len-150,CH);G.chefe.v=G.chefe.vm=Math.round(G.chefe.vm*(1-.15*Math.min(3,G.quedas)));G.chefe.est='idle';G.chefe.et=2;if(F.chefe==='olhuda')G.chefe.y=CH-200;Som.fx('chefe');treme(10);G.avisoChefe=2.4}
   if(G.avisoChefe>0)G.avisoChefe-=dt;
   const alvo=G.arena?F.len-W:lim(p.x-W*.42+p.dir*40,0,F.len-W);G.cam+=(alvo-G.cam)*Math.min(1,5*dt);
   if(G.fimT){G.fimT+=dt;const c=G.chefe;
@@ -648,7 +650,7 @@ function desenha(){const esc=cv.width/W;g.setTransform(esc,0,0,esc,0,0);g.global
   if(p.inv<=0||p.ato||p.festa||Math.sin(G.t*36)>-.3){const a=p.ato,solto=p.festa||p.parado>1.8;
     const baila=a&&a.k==='danca'?{id:a.n+Math.floor(a.t/.8),t:a.t}:!a&&solto&&p.chao?{id:Math.floor(p.t/1.6),t:p.t}:null;
     const cara=baila?CARAS[Math.floor(p.t/.95)%5]:a&&a.k==='tapa'&&a.n===3?'lingua':p.caraT>0?p.cara:null;
-    lorena({x:p.x,y:p.y,dir:p.dir,t:p.t,ato:a,ar:!p.chao,corre:p.chao&&Math.abs(p.vx)>40,fase:p.anda,dor:p.inv>1.2&&!(a&&a.pow)&&!p.festa||G.mortoT,baila,cara})}
+    lorena({x:p.x,y:p.y,dir:p.dir,t:p.t,ato:a,ar:!p.chao,corre:p.chao&&Math.abs(p.vx)>40,fase:p.anda,dor:p.inv>(G.arena?1.45:1.2)&&!(a&&a.pow)&&!p.festa||G.mortoT,baila,cara})}
   for(const n of G.nuvens){g.globalAlpha=Math.min(1,(n.d-n.t)*2.500)*.85;for(let i=0;i<6;i++){const a=i*TAU/6+n.t*3;bola(n.x+Math.cos(a)*n.r*.55,n.y+Math.sin(a)*n.r*.45,n.r*.52,i%2?'#b6e23c':'#d3f068')}
     g.globalAlpha*=.9;olhos(n.x,n.y-4,n.r*.22,n.r*.13);boca(n.x,n.y+n.r*.2,n.r*.18,n.r*.1,false);g.globalAlpha=1}
   for(const s of G.tiros){if(s.tipo==='onda'){g.fillStyle='#8ddb4f';g.beginPath();g.moveTo(s.x-26,CH);g.quadraticCurveTo(s.x-8,CH-12,s.x+Math.sign(s.vx)*8,CH-40);g.quadraticCurveTo(s.x+Math.sign(s.vx)*30,CH-18,s.x+26,CH);g.fill();bola(s.x,CH-16,5,'#d3f7ac')}
@@ -682,12 +684,12 @@ let acao=()=>{},acao2=()=>{};
 function cartao(t,x,b,fn,b2,fn2){$('pT').textContent=t;$('pX').textContent=x;$('pB').textContent=b;acao=fn;$('pB2').style.display=b2?'':'none';$('pB2').textContent=b2||'';acao2=fn2||(()=>{});mostra('painel');$('pB').focus({preventScroll:true})}
 function joga(){T.e=T.d=T.pulo=false;G.estado='jogo';mostra();document.activeElement&&document.activeElement.blur()}
 function titulo(){G.estado='titulo';G.chefe=null;const r=guarda.ler();$('recorde').textContent=r?'Recorde: '+r.toLocaleString('pt-BR'):'';mostra('titulo')}
-function abreFase(i,doChefe){if(!doChefe)G.pontosFase=G.pontos;carrega(i,doChefe);G.estado='cartao';if(doChefe)joga();else cartao(`Fase ${i+1}: ${FASES[i].nome}`,FASES[i].txt,'Vamos lá!',joga)}
+function abreFase(i,doChefe){if(!doChefe){G.pontosFase=G.pontos;G.quedas=0}carrega(i,doChefe);G.estado='cartao';if(doChefe)joga();else cartao(`Fase ${i+1}: ${FASES[i].nome}`,FASES[i].txt,'Vamos lá!',joga)}
 function pausa(){G.estado='pausa';cartao('Pausa','Os monstros prometeram esperar.','Continuar',continua,'Sair',titulo)}
 function continua(){joga()}
 function recorde(){const r=guarda.ler();if(G.pontos>r){guarda.gravar(G.pontos);return true}return false}
-function perdeu(){G.estado='fim';recorde();const c=G.noChefe,b=G.fase;
-  cartao('Ih, os monstros riram!',`Lorena fez ${G.pontos.toLocaleString('pt-BR')} pontos. ${c?'Você volta direto na frente do chefão.':'Tente deixar os monstros tontos com o chulé antes do tapa.'}`,'Tentar de novo',()=>{if(!c)G.pontos=G.pontosFase;abreFase(b,c)},'Sair',titulo)}
+function perdeu(){G.estado='fim';recorde();const c=G.noChefe,b=G.fase;if(c)G.quedas++;
+  cartao('Ih, os monstros riram!',`Lorena fez ${G.pontos.toLocaleString('pt-BR')} pontos. ${c?'Você volta na frente do chefão com a dancinha pronta, e ele volta mais cansado.':'Tente deixar os monstros tontos com o chulé antes do tapa.'}`,'Tentar de novo',()=>{if(!c)G.pontos=G.pontosFase;abreFase(b,c)},'Sair',titulo)}
 function venceu(){const pts=G.pontos.toLocaleString('pt-BR');G.estado='fim';
   if(G.fase<2)cartao(`${G.F.chNome} levou na orelha!`,`Fase vencida com ${pts} pontos.`,'Próxima fase',()=>abreFase(G.fase+1));
   else{const n=recorde();cartao('Lorena salvou o mundo!',`Nenhum fantasma aguentou tanto chulé. Total: ${pts} pontos${n?', um novo recorde!':'.'}`,'Jogar de novo',novo,'Tela inicial',titulo)}}
