@@ -107,7 +107,7 @@ kbd{display:inline-block;font:800 max(11px,1.8cqw)/1 var(--fonte);background:var
       <div><kbd>V</kbd> ou <kbd>I</kbd><b>Caretinha</b>Uma careta tão feia que assusta os monstros de perto.</div>
     </div>
     <p><kbd>◀</kbd> <kbd>▶</kbd> ou <kbd>A</kbd> <kbd>D</kbd> andam. <kbd>Espaço</kbd> pula, e de novo no ar dá pulo duplo. <kbd>P</kbd> pausa.</p>
-    <p>Achou a capivara Pipoca? Encoste para montar! Aí o tapa vira linguada, e ela come os monstros.</p>
+    <p>Achou a capivara Pipoca? Encoste para montar! O tapa vira linguada, e a cada 10 monstros engolidos sai um coração!</p>
     <button class="b" id="bVoltar">Entendi</button>
   </div></section>
 
@@ -151,12 +151,13 @@ addEventListener('resize',ajusta);ajusta();
 // idiomas: o jogo é escrito em português e TR() troca pelo inglês quando preciso
 const EN={
   "Um portal se abriu no quintal da Lorena, e os monstros vieram pisar nas flores! Ache a capivara Pipoca e monte nela.":"A portal opened in Lorena’s backyard, and the monsters came to stomp on the flowers! Find Popcorn the capybara and hop on.",
-  "Achou a capivara Pipoca? Encoste para montar! Aí o tapa vira linguada, e ela come os monstros.":"Found Popcorn the capybara? Touch her to hop on! Then your slap becomes a tongue that eats monsters.",
+  "Achou a capivara Pipoca? Encoste para montar! O tapa vira linguada, e a cada 10 monstros engolidos sai um coração!":"Found Popcorn the capybara? Touch her to hop on! Slap becomes a tongue, and every 10 monsters eaten gives a heart!",
   "UPA!":"GIDDY-UP!",
   "MONTA!":"HOP ON!",
   "NHAM!":"YUM!",
   "LAMBIDA!":"BIG LICK!",
-  "BARRIGA CHEIA!":"FULL TUMMY!",
+  "TCHAU, PIPOCA!":"BYE, POPCORN!",
+  "PRRRUM!":"PFFFT!",
   "Nham":"Eat",
   "NHAM":"EAT",
   "PIPOCA!":"POPCORN!",
@@ -509,7 +510,7 @@ function carrega(i,doChefe,doMeio){
     for(const c of [F.cor,...(F.cores||[])])if(c)G.itens.push({tipo:'vida',x:c[0],y:c[1]});
     if(doMeio)G.itens=G.itens.filter(i=>i.x>x)}
   G.itens.push({tipo:'vida',x:F.len-W-40,y:CH-50});
-  if(!doChefe){if(doMeio)poePipoca(x+150);for(const k of [.06,.58])if(!doMeio||k*(F.len-W)>x+900)poePipoca(k*(F.len-W))}
+  if(!doChefe){poePipoca(doMeio?x+150:.06*(F.len-W))}
 }
 const estrela=(x,y)=>G.itens.push({tipo:'estrela',x,y});
 
@@ -561,7 +562,7 @@ function derrota(e){pontua(TIPOS[e.tipo].pts);
   const s=Math.random();G.itens.push({tipo:s<.13&&G.p.vida<5?'vida':'estrela',x:e.x,y:e.y-30,vy:-260,solto:true,t:0});
 }
 function machuca(dir){const p=G.p;if(p.inv>0||G.fimT||p.festa||G.mortoT||(p.ato&&p.ato.pow))return;
-  if(p.monta){caiDaPipoca();p.parado=0;p.inv=1.9;p.vx=dir*260;p.vy=-420;p.chao=false;Som.fx('ai');treme(6);fala(p.x,p.y-120,'PIPOCA!','#7fe8c3',34);return}
+  if(p.monta){const adeus=caiDaPipoca();p.parado=0;p.inv=1.9;p.vx=dir*260;p.vy=-420;p.chao=false;Som.fx('ai');treme(6);fala(p.x,p.y-120,adeus?'TCHAU, PIPOCA!':'PIPOCA!','#7fe8c3',34);return}
   p.vida--;p.parado=0;if(p.ato&&p.ato.k!=='tapa')p.ato=null;p.inv=G.arena?1.9:1.6;p.vx=dir*320;p.vy=-300;p.chao=false;Som.fx('ai');treme(8);fala(p.x,p.y-100,um(['Ai!','Ui!','Eita!']),'#fff',28);
   if(p.vida<=0){G.mortoT=.01;Som.fx('fim')}}
 const toca=(ax,ay,aw,ah,b,f=0)=>ax<b.x+b.w/2-f&&ax+aw>b.x-b.w/2+f&&ay<b.y-f&&ay+ah>b.y-b.h+f;
@@ -573,11 +574,13 @@ function poePipoca(x){const F=G.F,fim=F.len-W-200;while(x<fim&&(!chao(x-100)||!c
 function movePipoca(dt){const p=G.p;
   for(const d of G.capis){d.t+=dt;d.et-=dt;
     if(d.y<CH){d.vy+=1700*dt;d.y=Math.min(CH,d.y+d.vy*dt)}
-    if(d.est==='foge'){if(chao(d.x+d.dir*60)&&d.x+d.dir*60>(G.arena?G.F.len-W+20:20)&&d.x+d.dir*60<G.F.len-20){d.x+=d.dir*250*dt;d.anda+=250*dt}else d.dir*=-1;if(d.et<=0){d.est='espera';d.dir=Math.sign(p.x-d.x)||1}}
+    if(d.est==='embora'){d.x+=d.dir*340*dt;d.anda+=340*dt;if(d.x<G.cam-120||d.x>G.cam+W+120)d.foi=true}
+    else if(d.est==='foge'){if(chao(d.x+d.dir*60)&&d.x+d.dir*60>(G.arena?G.F.len-W+20:20)&&d.x+d.dir*60<G.F.len-20){d.x+=d.dir*250*dt;d.anda+=250*dt}else d.dir*=-1;if(d.et<=0){d.est='espera';d.dir=Math.sign(p.x-d.x)||1}}
     else if(!p.monta&&!p.festa&&!G.mortoT&&!(p.ato&&p.ato.pow)&&Math.abs(p.x-d.x)<40&&Math.abs(p.y-d.y)<70){d.foi=true;p.monta=true;p.ato=null;p.vy=-330;p.chao=false;p.pulos=1;
       Som.fx('vida');fala(p.x,p.y-135,'UPA!','#7fe8c3',44);solta_part(p.x,p.y-30,14)}}
   G.capis=G.capis.filter(d=>!d.foi)}
-function caiDaPipoca(){const p=G.p;p.monta=false;p.ato=null;const x=chao(p.x)?p.x:p.seguro;G.capis.push({x,y:Math.min(p.y,CH),vy:-200,dir:-p.dir,t:0,est:'foge',et:1.1,anda:0})}
+const GOLPES=4,FOME=10; // aguenta 4 golpes e vai embora no quinto; a cada 10 monstros sai um coração
+function caiDaPipoca(){const p=G.p,adeus=(p.golpes=(p.golpes||0)+1)>GOLPES;p.monta=false;p.ato=null;const x=chao(p.x)?p.x:p.seguro;G.capis.push({x,y:Math.min(p.y,CH),vy:-200,dir:-p.dir,t:0,est:adeus?'embora':'foge',et:1.1,anda:0});return adeus}
 const LINGUA=200,alcance=a=>Math.sin(Math.PI*lim(a.t/a.d,0,1))*LINGUA;
 function linguada(a){const p=G.p,mx=p.x+p.dir*50,al=alcance(a),x0=p.dir>0?p.x:mx-al,w=al+50;
   if(!a.pegou)for(const e of [...G.ini].sort((q,r)=>Math.abs(q.x-p.x)-Math.abs(r.x-p.x))){if(e.v<=0||e.alfa<.5||!toca(x0,p.y-108,w,104,e))continue;a.pegou=true;a.t=Math.max(a.t,a.d/2);
@@ -586,7 +589,8 @@ function linguada(a){const p=G.p,mx=p.x+p.dir*50,al=alcance(a),x0=p.dir>0?p.x:mx
     break}
   G.tiros=G.tiros.filter(s=>{if(s.tipo!=='onda'&&toca(x0,p.y-110,w,108,{x:s.x,y:s.y+s.r,w:s.r*2,h:s.r*2})){solta_part(s.x,s.y,6);ganhaRitmo(2);return false}return true});
   if(a.t>=a.d&&a.presa){p.papou=(p.papou||0)+1;p.nham=.45;Som.fx('puf');fala(p.x+p.dir*40,p.y-115,'NHAM!','#ffd84d',42);solta_part(mx,p.y-50,12,{tipo:'estrela'});
-    if(p.papou%5===0){if(p.vida<5)p.vida++;else pontua(200);Som.fx('vida');fala(p.x,p.y-160,'BARRIGA CHEIA!','#ff8cc6',34)}}}
+    if(p.papou%FOME===0){let x=p.x-p.dir*62;if(!chao(x))x=p.seguro;G.itens.push({tipo:'vida',x,y:Math.min(p.y,CH)-24,vy:-240,solto:true,t:-8});
+      Som.fx('chule');fala(p.x-p.dir*50,p.y-150,'PRRRUM!','#ff8cc6',38);solta_part(p.x-p.dir*50,p.y-24,10,{cor:'#ffc2e2',tipo:'bola',v:140})}}}
 function pipoca(o){const {x,y,dir=1,t=0,fase=0,corre,ar,lingua=0,nham=0,medo}=o,P='#96623a',S='#754829',B='#c4965a',F='#573420',O='#2b1a12'; // cores da capivara de verdade
   g.save();g.translate(x,y);g.scale(dir,1);const pas=corre?Math.sin(fase*.07)*9:0,sb=corre?-Math.abs(Math.sin(fase*.07))*3:Math.sin(t*2.2)*.8,aberta=lingua>4,mx=nham>0?Math.sin(t*40)*2:0;
   const pe=(px,py,c)=>{membro(px,-16,px,py-5,12,c);caixa(px-7,py-7,18,7,3.5,F)};
@@ -614,11 +618,15 @@ function pipoca(o){const {x,y,dir=1,t=0,fase=0,corre,ar,lingua=0,nham=0,medo}=o,
   const ly=-77-(corre||ar?Math.abs(Math.sin(t*9))*3:0);bola(38,ly,9,'#ff9d2e',8.5);bola(35,ly-3,2.6,'#ffc77a');g.fillStyle='#4fb84a';g.beginPath();g.ellipse(43,ly-9,6,3,-.4,0,TAU);g.fill(); // laranjinha
   g.fillStyle='#ff2f8e';for(const s of [-1,1]){g.beginPath();g.moveTo(15,-62);g.lineTo(15+s*8,-68);g.lineTo(15+s*8,-56);g.fill()}bola(15,-62,2.8,'#ffd84d');
   g.restore()}
-function desPipocas(){for(const d of G.capis){if(d.x<G.cam-80||d.x>G.cam+W+80)continue;const f=d.est==='foge',pula=f?0:-Math.abs(Math.sin(d.t*4))*7;
+function desPipocas(){for(const d of G.capis){if(d.x<G.cam-80||d.x>G.cam+W+80)continue;const f=d.est!=='espera',pula=f?0:-Math.abs(Math.sin(d.t*4))*7;
   bola(d.x,CH+3,28,'#4a125930',5);pipoca({x:d.x,y:d.y+pula,dir:d.dir,t:d.t,fase:d.anda,corre:f,medo:f});
   if(!f)texto('MONTA!',d.x+d.dir*8,d.y-108+Math.sin(d.t*5)*4,22,'#7fe8c3')}}
 function desMontada(p,a){const l=a&&a.k==='lingua'?alcance(a):0;pipoca({x:p.x,y:p.y,dir:p.dir,t:p.t,fase:p.anda,corre:p.chao&&Math.abs(p.vx)>40,ar:!p.chao,lingua:l,nham:p.nham>0?p.nham:0});
   if(a&&a.presa&&l>4){const s=.35+.65*l/LINGUA;g.save();g.translate(p.x+p.dir*(50+l),p.y-38);g.scale(s,s);monstro({...a.presa,x:0,y:a.presa.h/2});g.restore()}}
+// laranjinhas = golpes que a Pipoca ainda aguenta; coração = quanto falta para a barriga encher
+function painelPipoca(){const p=G.p;if(!p.monta&&!G.capis.some(d=>d.est!=='embora'&&Math.abs(d.x-p.x)<500))return;const y=70;
+  for(let i=0;i<GOLPES;i++){const tem=i<GOLPES-(p.golpes||0),x=31+i*24;bola(x,y,10,'#fff');bola(x,y,8,tem?'#ff9d2e':'#4a125940');if(tem){bola(x-2.5,y-2.5,2.2,'#ffc77a');g.fillStyle='#4fb84a';g.beginPath();g.ellipse(x+4,y-9,5,2.500,-.4,0,TAU);g.fill()}}
+  g.fillStyle='#ff2f6e';g.strokeStyle='#fff';g.lineWidth=4;tracCoracao(140,y,9);g.stroke();g.fill();texto((p.papou||0)%FOME+'/'+FOME,157,y+1,18,'#fff','#4a1259','left')}
 
 /* ================= LORENA ================= */
 function moveLorena(dt){const p=G.p;p.t+=dt;p.inv=Math.max(0,p.inv-dt);p.chule=Math.max(0,p.chule-dt);p.comboT-=dt;p.buf-=dt;p.coy-=dt;p.querT-=dt;
@@ -1132,7 +1140,7 @@ function desenha(){const esc=cv.width/W;g.setTransform(esc,0,0,esc,0,0);g.global
   painel()}
 function painel(){const p=G.p;
   for(let i=0;i<5;i++){g.lineWidth=5;g.strokeStyle='#fff';g.fillStyle=i<p.vida?'#ff2f6e':'#4a125960';tracCoracao(34+i*36,34,13);g.stroke();g.fill()}
-  texto(NUM(G.pontos),W-150,31,27,'#ffd84d','#4a1259','right');
+  painelPipoca();texto(NUM(G.pontos),W-150,31,27,'#ffd84d','#4a1259','right');
   if(!G.arena){const x=W/2-130,k=lim(p.x/(G.F.len-W+150),0,1);caixa(x-4,24,268,16,8,'#4a1259');caixa(x,28,Math.max(8,260*k),8,4,'#ff7ab8');for(const m of G.F.meios||[]){const q=x+260*m/(G.F.len-W+150);membro(q,26,q,38,3,G.meio>=m?'#ffd84d':'#ffffffa0')}bola(x+260*k,32,10,'#fff');g.fillStyle='#ff4fa3';tracEstrela(x+260*k,32,7);g.fill()}
   const c=G.chefe;if(c){texto(G.F.chNome,W/2,64,22,'#fff');caixa(W/2-184,80,368,20,10,'#4a1259');if(c.v>0)caixa(W/2-180,84,Math.max(12,360*c.v/c.vm),12,6,c.v<c.vm*.5?'#ff3355':'#ff7ab8')}
   if(G.avisoChefe>0&&G.arena){const k=Math.min(1,(2.4-G.avisoChefe)*4,G.avisoChefe*4);g.globalAlpha=lim(k,0,1);g.fillStyle='#4a1259c0';g.fillRect(0,195,W,100);texto(TR(G.F.chNome)+' '+TR('chegou!'),W/2,245,46,'#ffd84d');g.globalAlpha=1}
